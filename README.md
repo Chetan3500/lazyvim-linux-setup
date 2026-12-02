@@ -2,8 +2,6 @@
 
 A small collection of Bash scripts for installing and removing a Neovim + LazyVim environment on Linux Mint, Ubuntu and Debian.
 
-**Suggested repository name:** `lazyvim-linux-setup`
-
 The project separates editor installation, terminal font installation and uninstallation into individual scripts.
 
 ## Features
@@ -45,8 +43,6 @@ The scripts target a native Linux environment, not Docker.
 ## Installation
 
 ### 1. Clone the repository
-
-Create a GitHub repository named `lazyvim-linux-setup`, then clone it:
 
 ```bash
 git clone https://github.com/Chetan3500/lazyvim-linux-setup.git
