@@ -1,353 +1,218 @@
-# Neovim + LazyVim — Linux Development Environment
+# LazyVim Linux Setup
 
-A ready-to-use terminal-based development environment powered by Neovim and LazyVim.
+A small collection of Bash scripts for installing and removing a Neovim + LazyVim environment on Linux Mint, Ubuntu and Debian.
 
-This setup is intended for Linux Mint, Ubuntu and Debian users who want a modern code editor without manually configuring Neovim and its plugins.
+**Suggested repository name:** `lazyvim-linux-setup`
 
----
+The project separates editor installation, terminal font installation and uninstallation into individual scripts.
 
-## 1. Overview
+## Features
 
-### What are Neovim and LazyVim?
+- Installs the official Neovim release when the installed version is below the configured minimum.
+- Sets up the LazyVim Starter configuration.
+- Installs common command-line dependencies.
+- Installs LazyGit only when it is not already available.
+- Installs JetBrainsMono Nerd Font for the current user.
+- Records whether this project installed Neovim and LazyGit, so the uninstaller can avoid removing pre-existing installations.
+- Preserves existing Neovim configuration by backing it up before installing LazyVim Starter.
 
-| Component | Purpose |
-|---|---|
-| Neovim | Modern terminal-based text editor |
-| LazyVim | Preconfigured Neovim distribution |
-| lazy.nvim | Plugin manager |
-| Treesitter | Syntax highlighting and code parsing |
-| Telescope | File and text searching |
-| Mason | Language tooling installation |
-| LSP | Code intelligence and diagnostics |
-
-### Why this setup?
-
-- Minimal manual configuration.
-- Ready-to-use development environment.
-- Terminal-based workflow.
-- Supports multiple programming languages.
-- Suitable for Linux administration and DevOps.
-- Open-source and customizable.
-
-## 2. System Requirements
-
-Recommended environment:
-
-- Linux Mint / Ubuntu / Debian
-- Neovim 0.11.2 or newer
-- Git
-- Curl
-- Ripgrep
-- fd
-- Build tools
-
-Check your environment:
-
-```bash
-uname -a
-nvim --version
-git --version
-```
-
-## 3. Installation
-
-### Step 1: Download the installer
-
-Save the installation script as:
+## Repository structure
 
 ```text
-install-lazyvim.sh
+lazyvim-linux-setup/
+├── install-lazyvim.sh
+├── install-nerd-font.sh
+├── uninstall-lazyvim.sh
+└── README.md
 ```
 
-### Step 2: Make it executable
+| File | Purpose |
+|---|---|
+| `install-lazyvim.sh` | Installs dependencies, Neovim, LazyGit when needed, and LazyVim Starter. |
+| `install-nerd-font.sh` | Installs JetBrainsMono Nerd Font for the current user. |
+| `uninstall-lazyvim.sh` | Removes project-managed binaries and optionally removes Neovim configuration and data. |
+| `README.md` | Project documentation. |
+
+## Requirements
+
+- Linux Mint, Ubuntu or Debian.
+- `x86_64` or `ARM64` architecture.
+- Internet connection.
+- `sudo` access for system package installation and system-wide binaries.
+
+The scripts target a native Linux environment, not Docker.
+
+## Installation
+
+### 1. Clone the repository
+
+Create a GitHub repository named `lazyvim-linux-setup`, then clone it:
 
 ```bash
-chmod +x install-lazyvim.sh
+git clone https://github.com/Chetan3500/lazyvim-linux-setup.git
+cd lazyvim-linux-setup
 ```
 
-### Step 3: Execute
+
+### 2. Make the scripts executable
+
+```bash
+chmod +x install-lazyvim.sh install-nerd-font.sh uninstall-lazyvim.sh
+```
+
+### 3. Install Neovim and LazyVim
 
 ```bash
 ./install-lazyvim.sh
 ```
 
-The script handles:
+The installer uses `/opt/nvim` for Neovim and `/usr/local/bin/nvim` for the command.
 
-1. Operating system verification.
-2. Architecture detection.
-3. Dependency installation.
-4. Neovim version checking.
-5. Neovim installation when required.
-6. Existing configuration backup.
-7. LazyVim Starter installation.
-8. Installation verification.
+It installs the latest Neovim release if no suitable installation exists at `/opt/nvim`. If an existing version is at least `0.11.2`, it leaves that installation unchanged. If an older `/opt/nvim` installation is replaced, the previous directory is retained as a timestamped backup.
 
-### Step 4: Launch Neovim
+The installer preserves a detected LazyVim configuration. If another Neovim configuration exists, it backs it up before cloning LazyVim Starter.
 
-Open a new terminal or reload your profile:
+Open a new terminal or refresh the shell command cache, then launch Neovim:
 
 ```bash
-source ~/.profile
+hash -r
+nvim
 ```
 
-Launch:
+On first launch, LazyVim may download its plugins. Allow that process to finish.
+
+### 4. Install the Nerd Font
+
+Run this separately:
+
+```bash
+./install-nerd-font.sh
+```
+
+The font is installed for the current user under:
+
+```text
+~/.local/share/fonts/NerdFonts/JetBrainsMono
+```
+
+The script does not change the terminal's selected font.
+
+#### Select the font in Linux Mint Terminal
+
+1. Close and reopen the terminal.
+2. Open **Terminal → Preferences**.
+3. Select the active profile.
+4. Open the **Text** section.
+5. Enable **Custom font**.
+6. Select a JetBrainsMono Nerd Font variant.
+7. Apply the setting and restart Neovim.
+
+To check that Fontconfig can find it:
+
+```bash
+fc-list | grep -i "JetBrainsMono Nerd Font"
+```
+
+A Nerd Font is needed for many dashboard, status-line and file-explorer icons. Installing it does not automatically select it in your terminal.
+
+## Installation paths
+
+| Path | Purpose |
+|---|---|
+| `/opt/nvim` | Neovim application files |
+| `/usr/local/bin/nvim` | Neovim command symlink created when the path is free |
+| `/usr/local/bin/lazygit` | LazyGit binary installed by this script when LazyGit is not already available |
+| `~/.config/nvim` | Neovim / LazyVim configuration |
+| `~/.local/share/nvim` | Plugins and application data |
+| `~/.local/state/nvim` | Neovim state and logs |
+| `~/.cache/nvim` | Neovim cache |
+| `~/.local/share/fonts/NerdFonts/JetBrainsMono` | User-installed font files |
+| `~/.local/state/lazyvim-linux-setup` | Ownership markers used by the uninstaller |
+
+## Uninstallation
+
+Run:
+
+```bash
+./uninstall-lazyvim.sh
+```
+
+The uninstaller asks before removing managed Neovim and LazyGit binaries. It only removes those binaries when ownership markers indicate that this project installed them. Pre-existing installations without those markers are preserved.
+
+It separately asks whether to remove the Neovim configuration, plugins/application data, state, cache and LazyRocks data. Configuration backup directories are preserved. Shared packages such as Git, Python, Node.js, npm and ripgrep are not removed.
+
+The Nerd Font is installed separately and is not removed by the uninstaller. To remove this project's user font directory:
+
+```bash
+rm -rf ~/.local/share/fonts/NerdFonts/JetBrainsMono
+fc-cache -f
+```
+
+Only run that command if you no longer need the font in other applications.
+
+## Basic usage
+
+Start Neovim:
 
 ```bash
 nvim
 ```
 
-The first launch automatically downloads the required plugins.
-
-Wait for the installation to complete and restart Neovim.
-
----
-
-## 4. Directory Structure
-
-The main directories used by this installation:
-
-```text
-~/
-├── .config/
-│   └── nvim/
-│       ├── init.lua
-│       ├── lazy-lock.json
-│       ├── lua/
-│       │   ├── config/
-│       │   │   ├── autocmds.lua
-│       │   │   ├── keymaps.lua
-│       │   │   ├── lazy.lua
-│       │   │   └── options.lua
-│       │   └── plugins/
-│       └── stylua.toml
-│
-├── .local/
-│   ├── bin/
-│   │   └── nvim
-│   └── opt/
-│       └── nvim/
-│
-└── .local/share/nvim/
-    └── lazy/
-        └── Installed plugins
-```
-
-Important locations:
-
-| Directory | Purpose |
-|---|---|
-| ~/.config/nvim | Neovim configuration |
-| ~/.local/share/nvim | Plugins and application data |
-| ~/.local/state/nvim | State and logs |
-| ~/.local/opt/nvim | Neovim installation |
-| ~/.local/bin | Neovim executable link |
-
----
-
-## 5. Basic Neovim Usage
-
-Neovim has different operating modes.
-
-### Normal mode
-
-Default mode used for navigation and commands.
-
-Press:
-
-```text
-Esc
-```
-
-to return to Normal mode.
-
-### Insert mode
-
-Used to write and edit text.
-
-```text
-i  - Insert before cursor
-a  - Insert after cursor
-o  - Create a new line below
-O  - Create a new line above
-```
-
-### Visual mode
-
-Used to select text.
-
-```text
-v       - Character selection
-V       - Line selection
-Ctrl+v  - Block selection
-```
-
-### Command mode
-
-Press:
-
-```text
-:
-```
-
-Then enter a command.
-
-Examples:
-
-```vim
-:w       " Save
-:q       " Quit
-:wq      " Save and quit
-:q!      " Quit without saving
-:qa      " Quit all windows
-```
-
----
-
-## 6. Essential Keyboard Shortcuts
-
-LazyVim uses the Space key as its default leader key.
-
-### File operations
-
-| Shortcut | Action |
-|---|---|
-| Space + e | Open file explorer |
-| Space + ff | Find files |
-| Space + fg | Search text in project |
-| Space + fr | Recent files |
-| Space + fp | Open projects (if configured) |
-| Space + / | Search within current file |
-
-### Editing
-
-| Shortcut | Action |
-|---|---|
-| i | Insert text |
-| Esc | Normal mode |
-| u | Undo |
-| Ctrl + r | Redo |
-| dd | Delete line |
-| yy | Copy line |
-| p | Paste |
-| x | Delete character |
-| ciw | Change current word |
-| gg | Go to beginning |
-| G | Go to end |
-
-### Windows and tabs
-
-| Shortcut | Action |
-|---|---|
-| Space + w | Window commands |
-| Ctrl + h | Move to left window |
-| Ctrl + j | Move to lower window |
-| Ctrl + k | Move to upper window |
-| Ctrl + l | Move to right window |
-| Tab | Next buffer |
-| Shift + Tab | Previous buffer |
-
-### Help
-
-```vim
-:help
-```
-
-Open LazyVim keymap information:
-
-```vim
-:Lazy
-```
-
-Use the built-in which-key interface to discover available shortcuts.
-
----
-
-## 7. Working with Projects
-
-You can open an existing project directly.
-
-Example:
+Open a project:
 
 ```bash
-cd ~/projects/android-automation
+cd ~/projects/my-project
 nvim .
 ```
 
-You can also open an individual file:
+Open a file:
 
 ```bash
 nvim main.py
 ```
 
-Open multiple files:
+### Useful commands
 
-```bash
-nvim main.py config.yaml README.md
-```
-
-Recommended project organization:
-
-```text
-projects/
-├── python-projects/
-├── bash-scripts/
-├── aws-labs/
-├── terraform-labs/
-├── docker-projects/
-└── linux-administration/
-```
-
-Use Neovim as the editor for these projects.
-
----
-
-## 8. Plugin Management
-
-LazyVim uses lazy.nvim to manage plugins.
-
-Open the plugin manager:
-
-```vim
-:Lazy
-```
-
-Common commands:
+Run these inside Neovim:
 
 | Command | Purpose |
 |---|---|
-| :Lazy | Open plugin manager |
-| :Lazy sync | Install and update plugins |
-| :Lazy update | Update plugins |
-| :Lazy clean | Remove unused plugins |
-| :Lazy profile | Inspect startup performance |
+| `:Lazy` | Open the plugin manager |
+| `:Lazy sync` | Synchronize plugins with the configuration |
+| `:Lazy update` | Update plugins |
+| `:Mason` | Manage language servers, formatters and other tools |
+| `:LspInfo` | View language-server status for the current buffer |
+| `:help` | Open Neovim help |
 
-Plugins are generally managed through your configuration.
+LazyVim uses `Space` as its default leader key. Use the which-key menu to discover available mappings.
 
-Configuration location:
+## Language tooling
 
-```text
-~/.config/nvim/lua/plugins/
+LazyVim can be extended with language servers, formatters, linters and debuggers. Manage supported tools through:
+
+```vim
+:Mason
 ```
 
-Avoid manually editing plugin source files.
+Install tools for the languages and projects you use. Installing a language server or Treesitter parser does not necessarily install the language runtime itself.
 
----
+## Updating
 
-## 9. Language Support
+### Neovim
 
-LazyVim can be extended to support different languages.
+The installer is not a forced updater: it skips Neovim when `/opt/nvim` already has version `0.11.2` or newer. To update an existing installation to a newer release, follow the official Neovim release instructions:
 
-Examples:
+<https://github.com/neovim/neovim/releases>
 
-| Language | Typical tooling |
-|---|---|
-| Python | Pyright, Ruff |
-| Bash | Bash Language Server |
-| Lua | Lua Language Server |
-| YAML | YAML Language Server |
-| JSON | JSON Language Server |
-| Terraform | Terraform Language Server |
-| Docker | Docker Language Server |
+### Plugins
+
+Inside Neovim:
+
+```vim
+:Lazy sync
+```
+
+### Language tools
 
 Open Mason:
 
@@ -355,282 +220,95 @@ Open Mason:
 :Mason
 ```
 
-This provides an interface to install supported language servers, formatters and other tools.
+### Nerd Font
 
-Note: Installing a language server does not automatically install the corresponding programming language or runtime.
-
-For example, Python itself should be installed separately.
-
----
-
-## 10. Useful Commands
-
-### Check Neovim version
+Run the font installer again:
 
 ```bash
-nvim --version
+./install-nerd-font.sh
 ```
 
-### Check executable location
+## Troubleshooting
+
+### `nvim: command not found`
+
+Check the binary and command path:
 
 ```bash
-which nvim
-```
-
-### Check configuration directory
-
-```bash
-ls -la ~/.config/nvim
-```
-
-### Check installed plugins
-
-```bash
-ls ~/.local/share/nvim/lazy/
-```
-
-### Check Neovim health
-
-Inside Neovim:
-
-```vim
-:checkhealth
-```
-
-### Open configuration directly
-
-```bash
-cd ~/.config/nvim
-nvim .
-```
-
----
-
-## 11. Updating Neovim and LazyVim
-
-### Update Neovim
-
-The installer checks the installed version and installs the latest official release when necessary.
-
-Run the installation script again after reviewing its backup behavior.
-
-### Update plugins
-
-Inside Neovim:
-
-```vim
-:Lazy sync
-```
-
-Restart Neovim after updates if necessary.
-
-### Update Mason tools
-
-Inside Neovim:
-
-```vim
-:Mason
-```
-
-Review available updates and manage the installed language tools.
-
----
-
-## 12. Backup and Restore
-
-### Backup configuration
-
-```bash
-cp -a ~/.config/nvim \
-  ~/.config/nvim.backup
-```
-
-### Backup plugins and data
-
-```bash
-cp -a ~/.local/share/nvim \
-  ~/.local/share/nvim.backup
-```
-
-### Restore configuration
-
-```bash
-mv ~/.config/nvim \
-  ~/.config/nvim.failed
-
-mv ~/.config/nvim.backup \
-  ~/.config/nvim
-```
-
-Restart:
-
-```bash
-nvim
-```
-
-Keep your backups until you have verified that the restored setup works.
-
----
-
-## 13. Troubleshooting
-
-### Problem: nvim command not found
-
-Reload the profile:
-
-```bash
-source ~/.profile
-```
-
-Check:
-
-```bash
+ls -l /opt/nvim/bin/nvim
+ls -l /usr/local/bin/nvim
 echo "$PATH"
-which nvim
 ```
 
-### Problem: Plugins are not installing
+Then refresh the shell command cache:
 
-Check internet connectivity and Git:
+```bash
+hash -r
+```
+
+### Dashboard icons appear as boxes or incorrect symbols
+
+1. Confirm the font is installed:
+
+   ```bash
+   fc-list | grep -i "JetBrainsMono Nerd Font"
+   ```
+
+2. Open terminal profile preferences.
+3. Enable the custom font and select a Nerd Font variant.
+4. Restart the terminal and Neovim.
+
+### Plugins do not install
+
+Check network connectivity and Git:
 
 ```bash
 git --version
 curl -I https://github.com
 ```
 
-Then run:
+Then open the plugin manager:
 
 ```vim
-:Lazy sync
+:Lazy
 ```
 
-### Problem: Neovim starts with errors
+Review any reported download or plugin errors.
 
-Run:
+### A language server is unavailable
 
-```vim
-:checkhealth
-```
-
-Inspect logs:
-
-```bash
-ls ~/.local/state/nvim/
-```
-
-### Problem: Missing language server
-
-Open:
+Open Mason:
 
 ```vim
 :Mason
 ```
 
-Install the appropriate language server and check its dependencies.
+Confirm that the appropriate language server is installed and that its required language runtime is available.
 
-### Problem: Configuration is broken
+## Project maintenance
 
-Move the current configuration aside:
+Keep each script focused on one responsibility:
 
-```bash
-mv ~/.config/nvim ~/.config/nvim.failed
-```
+- Neovim and LazyVim installation.
+- Nerd Font installation.
+- Neovim and LazyVim uninstallation.
 
-Then reinstall the LazyVim Starter configuration.
+When changing a script, update this README if supported operating systems, architecture, installation paths, prompts or cleanup behavior change.
 
-Do not delete your old configuration until you have checked whether you need anything from it.
+Test installation and uninstallation on a system where you can safely recover before recommending the scripts to others.
 
----
+## Official references
 
-## 14. Native Installation vs Docker
+- [Neovim](https://neovim.io/)
+- [Neovim releases](https://github.com/neovim/neovim/releases)
+- [LazyVim documentation](https://www.lazyvim.org/)
+- [LazyVim Starter](https://github.com/LazyVim/starter)
+- [lazy.nvim](https://github.com/folke/lazy.nvim)
+- [Mason.nvim](https://github.com/mason-org/mason.nvim)
+- [Nerd Fonts](https://www.nerdfonts.com/)
+- [Nerd Fonts releases](https://github.com/ryanoasis/nerd-fonts/releases)
 
-This installation uses native Neovim.
+## License
 
-| Feature | Native | Docker |
-|---|---|---|
-| Installation | Direct | Container image |
-| Project access | Direct filesystem | Volume mounting |
-| Startup | Simple | Container startup |
-| Persistence | Local directories | Requires persistent volumes |
-| Isolation | Uses host environment | Container isolation |
-| Best suited for | Daily development | Reproducible isolated environments |
-
-For this workstation, native installation is the preferred approach.
-
----
-
-## 15. Uninstallation
-
-To remove Neovim installed by this script:
-
-```bash
-rm -f ~/.local/bin/nvim
-rm -rf ~/.local/opt/nvim
-```
-
-Remove LazyVim configuration:
-
-```bash
-rm -rf ~/.config/nvim
-```
-
-Remove plugins and application data:
-
-```bash
-rm -rf ~/.local/share/nvim
-rm -rf ~/.local/state/nvim
-rm -rf ~/.local/cache/nvim
-```
-
-Note: If Neovim was previously installed through APT, removing the local installation does not remove the APT package.
-
----
-
-## 16. Recommended Learning Approach
-
-Don't spend time customizing Neovim initially.
-
-Follow this sequence:
-
-| Stage | Learn |
-|---|---|
-| 1 | Open and close Neovim |
-| 2 | Normal and Insert modes |
-| 3 | Save, edit and delete |
-| 4 | Navigate files |
-| 5 | Search files and text |
-| 6 | Work with project directories |
-| 7 | Understand plugins |
-| 8 | Learn LSP and formatting |
-
-Use Neovim regularly for your existing Linux and Python work.
-
----
-
-## 17. Official Resources
-
-- Neovim: https://neovim.io/
-- Neovim GitHub: https://github.com/neovim/neovim
-- LazyVim: https://www.lazyvim.org/
-- LazyVim Starter: https://github.com/LazyVim/starter
-- LazyVim Keymaps: https://www.lazyvim.org/keymaps
-- LazyVim Plugins: https://www.lazyvim.org/plugins
-- lazy.nvim: https://github.com/folke/lazy.nvim
-
----
-
-## Project Status
-
-| Component | Status |
-|---|---|
-| Neovim | Installed through setup script |
-| LazyVim Starter | Installed through setup script |
-| Plugin manager | lazy.nvim |
-| Configuration | Default LazyVim configuration |
-| Custom plugins | Not added |
-| Custom keymaps | Not added |
-| Language tooling | Install as needed |
-
-**Philosophy:** Keep the editor simple. Use the defaults. Customize only when a real requirement appears.
-
-This keeps the development environment maintainable and avoids spending more time configuring the editor than actually developing.
+This project is licensed under the MIT License.
+See the [LICENSE](LICENSE) file for details.
