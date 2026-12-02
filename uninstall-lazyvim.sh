@@ -1,38 +1,25 @@
 #!/usr/bin/env bash
 set -Eeuo pipefail
 
-# ==========================================================
-# Neovim + LazyVim Uninstaller
-# Target: Linux Mint / Ubuntu / Debian
-#
-# Removes:
-# - Neovim installed under /opt/nvim
-# - /usr/local/bin/nvim symlink
-# - LazyVim configuration (optional)
-# - Neovim plugins and data (optional)
-# - LazyGit installed by the installer (optional)
-#
-# Preserves:
-# - Existing configuration backups
-# - Git, Python, Node.js, npm
-# - Shared system dependencies
-# - Other user files
-# ==========================================================
+# Remove only Neovim/LazyGit resources recorded as installed by this project.
+# User configuration, data and backups are individually optional.
 
 NVIM_INSTALL_DIR="/opt/nvim"
 NVIM_BIN="/usr/local/bin/nvim"
 LAZYGIT_BIN="/usr/local/bin/lazygit"
 
-CONFIG_DIR="$HOME/.config/nvim"
-DATA_DIR="$HOME/.local/share/nvim"
-STATE_DIR="$HOME/.local/state/nvim"
-CACHE_DIR="$HOME/.cache/nvim"
+CONFIG_DIR="${HOME}/.config/nvim"
+DATA_DIR="${HOME}/.local/share/nvim"
+STATE_DIR="${HOME}/.local/state/nvim"
+CACHE_DIR="${HOME}/.cache/nvim"
+LAZYROCKS_DIR="${HOME}/.local/share/nvim/lazy-rocks"
 
-LAZYROCKS_DIR="$HOME/.local/share/nvim/lazy-rocks"
+PROJECT_STATE_DIR="${HOME}/.local/state/lazyvim-linux-setup"
+NVIM_OWNED_MARKER="${PROJECT_STATE_DIR}/owns-nvim"
+LAZYGIT_OWNED_MARKER="${PROJECT_STATE_DIR}/owns-lazygit"
 
-log()  { echo -e "\n[INFO] $*"; }
-warn() { echo -e "\n[WARN] $*"; }
-die()  { echo -e "\n[ERROR] $*" >&2; exit 1; }
+log()  { printf '\n[INFO] %s\n' "$*"; }
+warn() { printf '\n[WARN] %s\n' "$*" >&2; }
 
 ask() {
     local answer
@@ -40,202 +27,122 @@ ask() {
     [[ "$answer" =~ ^[Yy]$ ]]
 }
 
-# ----------------------------------------------------------
-# 1. Confirmation
-# ----------------------------------------------------------
+printf '\n==========================================\n'
+printf ' NEOVIM + LAZYVIM UNINSTALLER\n'
+printf '==========================================\n'
+cat <<EOF
+This script can remove project-managed Neovim and LazyGit installations,
+and optionally remove your Neovim configuration, plugins, state and cache.
 
-echo
-echo "=========================================="
-echo " NEOVIM + LAZYVIM UNINSTALLER"
-echo "=========================================="
-echo
-echo "This script can remove:"
-echo " - Neovim installation"
-echo " - LazyVim configuration"
-echo " - Neovim plugins and application data"
-echo " - Neovim state and cache"
-echo " - LazyGit executable"
-echo
-echo "It will NOT remove:"
-echo " - Git"
-echo " - Python"
-echo " - Node.js / npm"
-echo " - Shared system dependencies"
-echo " - Configuration backups"
-echo
+It does not remove shared system packages such as Git, Python, Node.js,
+npm, ripgrep, fd-find, FZF or ImageMagick. Configuration backup folders
+are preserved.
+EOF
 
 ask "Continue with uninstallation?" || {
     log "Uninstallation cancelled."
     exit 0
 }
 
-# ----------------------------------------------------------
-# 2. Remove Neovim binary and installation
-# ----------------------------------------------------------
-
-if [[ -L "$NVIM_BIN" ]]; then
-
-    TARGET="$(readlink -f "$NVIM_BIN" || true)"
-
-    if [[ "$TARGET" == "$NVIM_INSTALL_DIR/bin/nvim" ]]; then
-        log "Removing Neovim executable link..."
-        sudo rm -f "$NVIM_BIN"
+# Remove Neovim only if this project recorded that it installed /opt/nvim.
+if [[ -f "$NVIM_OWNED_MARKER" ]]; then
+    if [[ -d "$NVIM_INSTALL_DIR" ]]; then
+        if ask "Remove project-managed Neovim at ${NVIM_INSTALL_DIR}?"; then
+            if [[ -L "$NVIM_BIN" ]] &&
+               [[ "$(readlink -f "$NVIM_BIN" || true)" == "${NVIM_INSTALL_DIR}/bin/nvim" ]]; then
+                sudo rm -f "$NVIM_BIN"
+            fi
+            sudo rm -rf -- "$NVIM_INSTALL_DIR"
+            rm -f "$NVIM_OWNED_MARKER"
+            log "Project-managed Neovim removed."
+        else
+            log "Neovim installation preserved."
+        fi
     else
-        warn "Neovim link points somewhere else. Preserving it."
+        rm -f "$NVIM_OWNED_MARKER"
     fi
-
-elif [[ -f "$NVIM_BIN" ]]; then
-    warn "$NVIM_BIN is not a symlink. Preserving it."
+else
+    log "No Neovim ownership marker found; preserving ${NVIM_INSTALL_DIR} and ${NVIM_BIN}."
 fi
 
-if [[ -d "$NVIM_INSTALL_DIR" ]]; then
-    log "Removing Neovim installation..."
-    sudo rm -rf -- "$NVIM_INSTALL_DIR"
-fi
-
-# Remove timestamped Neovim installation backups
-if ask "Remove old /opt/nvim.backup.* directories?"; then
-    find /opt -maxdepth 1 -type d \
-        -name 'nvim.backup.*' -print
-
-    if ask "Confirm removal of the listed installation backups?"; then
-        while IFS= read -r -d '' path; do
-            sudo rm -rf -- "$path"
-        done < <(
-            find /opt -maxdepth 1 -type d \
-                -name 'nvim.backup.*' -print0
-        )
+# LazyGit is removed only if the installer created it.
+if [[ -f "$LAZYGIT_OWNED_MARKER" ]]; then
+    if [[ -f "$LAZYGIT_BIN" && ! -L "$LAZYGIT_BIN" ]]; then
+        if ask "Remove project-managed LazyGit at ${LAZYGIT_BIN}?"; then
+            sudo rm -f "$LAZYGIT_BIN"
+            rm -f "$LAZYGIT_OWNED_MARKER"
+            log "Project-managed LazyGit removed."
+        else
+            log "LazyGit preserved."
+        fi
+    else
+        warn "The recorded LazyGit path is missing or is not a regular file; preserving it."
     fi
+else
+    log "No LazyGit ownership marker found; preserving any existing LazyGit installation."
 fi
-
-# ----------------------------------------------------------
-# 3. Remove LazyVim configuration
-# ----------------------------------------------------------
 
 if [[ -d "$CONFIG_DIR" ]]; then
-
-    if ask "Remove LazyVim configuration at $CONFIG_DIR?"; then
+    if ask "Remove Neovim configuration at ${CONFIG_DIR}?"; then
         rm -rf -- "$CONFIG_DIR"
-        log "Configuration removed."
+        log "Neovim configuration removed."
     else
-        log "Configuration preserved."
+        log "Neovim configuration preserved."
     fi
 fi
-
-# ----------------------------------------------------------
-# 4. Remove Neovim application data
-# ----------------------------------------------------------
 
 if [[ -d "$DATA_DIR" ]]; then
-
-    if ask "Remove Neovim plugins and application data?"; then
+    if ask "Remove Neovim plugins and application data at ${DATA_DIR}?"; then
         rm -rf -- "$DATA_DIR"
-        log "Neovim data removed."
+        log "Neovim application data removed."
     else
-        log "Neovim data preserved."
+        log "Neovim application data preserved."
     fi
 fi
 
-# ----------------------------------------------------------
-# 5. Remove Neovim state and cache
-# ----------------------------------------------------------
-
-if [[ -d "$STATE_DIR" ]]; then
-
-    if ask "Remove Neovim state and logs?"; then
-        rm -rf -- "$STATE_DIR"
-        log "Neovim state removed."
-    fi
+if [[ -d "$STATE_DIR" ]] && ask "Remove Neovim state and logs at ${STATE_DIR}?"; then
+    rm -rf -- "$STATE_DIR"
+    log "Neovim state removed."
 fi
 
-if [[ -d "$CACHE_DIR" ]]; then
-
-    if ask "Remove Neovim cache?"; then
-        rm -rf -- "$CACHE_DIR"
-        log "Neovim cache removed."
-    fi
+if [[ -d "$CACHE_DIR" ]] && ask "Remove Neovim cache at ${CACHE_DIR}?"; then
+    rm -rf -- "$CACHE_DIR"
+    log "Neovim cache removed."
 fi
 
-# ----------------------------------------------------------
-# 6. Remove LazyRocks data
-# ----------------------------------------------------------
-
-if [[ -d "$LAZYROCKS_DIR" ]]; then
-
-    if ask "Remove LazyRocks data?"; then
-        rm -rf -- "$LAZYROCKS_DIR"
-        log "LazyRocks data removed."
-    fi
+if [[ -d "$LAZYROCKS_DIR" ]] && ask "Remove LazyRocks data at ${LAZYROCKS_DIR}?"; then
+    rm -rf -- "$LAZYROCKS_DIR"
+    log "LazyRocks data removed."
 fi
 
-# ----------------------------------------------------------
-# 7. Remove LazyGit executable
-# ----------------------------------------------------------
-
-if [[ -L "$LAZYGIT_BIN" ]]; then
-    TARGET="$(readlink -f "$LAZYGIT_BIN" || true)"
-
-    if [[ "$TARGET" == "$LAZYGIT_BIN" ]]; then
-        warn "Unexpected LazyGit symlink. Preserving it."
-    else
-        if ask "Remove LazyGit executable at $LAZYGIT_BIN?"; then
-            sudo rm -f "$LAZYGIT_BIN"
-        fi
-    fi
-
-elif [[ -f "$LAZYGIT_BIN" ]]; then
-    if ask "Remove LazyGit executable at $LAZYGIT_BIN?"; then
-        sudo rm -f "$LAZYGIT_BIN"
-    fi
-fi
-
-# ----------------------------------------------------------
-# 8. Clean up old local Neovim symlink
-# ----------------------------------------------------------
-
-OLD_LOCAL_NVIM="$HOME/.local/bin/nvim"
-
-if [[ -L "$OLD_LOCAL_NVIM" ]]; then
-    OLD_TARGET="$(readlink -f "$OLD_LOCAL_NVIM" || true)"
-
-    if [[ "$OLD_TARGET" == "$HOME/.local/opt/nvim/bin/nvim" ]]; then
-        log "Removing old local Neovim symlink..."
+# Remove only the legacy local link created by an older version of this setup.
+OLD_LOCAL_NVIM="${HOME}/.local/bin/nvim"
+if [[ -L "$OLD_LOCAL_NVIM" ]] &&
+   [[ "$(readlink -f "$OLD_LOCAL_NVIM" || true)" == "${HOME}/.local/opt/nvim/bin/nvim" ]]; then
+    if ask "Remove legacy Neovim symlink at ${OLD_LOCAL_NVIM}?"; then
         rm -f "$OLD_LOCAL_NVIM"
     fi
 fi
 
-# ----------------------------------------------------------
-# 9. Final verification
-# ----------------------------------------------------------
+# Keep ownership metadata if a managed installation was deliberately retained.
+if [[ ! -f "$NVIM_OWNED_MARKER" && ! -f "$LAZYGIT_OWNED_MARKER" ]]; then
+    rmdir "$PROJECT_STATE_DIR" 2>/dev/null || true
+fi
 
 hash -r
-
-echo
-echo "=========================================="
-echo " UNINSTALLATION SUMMARY"
-echo "=========================================="
-
+printf '\n==========================================\n'
+printf ' UNINSTALLATION SUMMARY\n'
+printf '==========================================\n'
 if command -v nvim >/dev/null 2>&1; then
-    echo "Neovim: Still available at $(command -v nvim)"
-    echo "Another Neovim installation may exist."
+    printf 'Neovim command still available: %s\n' "$(command -v nvim)"
 else
-    echo "Neovim: Removed"
+    printf 'Neovim command: not found\n'
 fi
-
-if [[ -d "$CONFIG_DIR" ]]; then
-    echo "Configuration: Preserved"
-else
-    echo "Configuration: Removed"
-fi
-
 if command -v lazygit >/dev/null 2>&1; then
-    echo "LazyGit: Still available"
+    printf 'LazyGit still available: %s\n' "$(command -v lazygit)"
 else
-    echo "LazyGit: Removed"
+    printf 'LazyGit command: not found\n'
 fi
-
-echo
-echo "Configuration backups were preserved."
-echo "Shared dependencies were preserved."
-echo
+printf 'Configuration backups were not removed.\n'
+printf 'Shared system dependencies were not removed.\n'
 log "Uninstallation process completed."
